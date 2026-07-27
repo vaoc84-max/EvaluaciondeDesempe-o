@@ -141,6 +141,7 @@ input,textarea,select{font-family:inherit;font-size:13.5px;color:var(--tx)}
 .lock-ic{position:absolute;right:22px;top:50%;transform:translateY(-50%);width:12px;height:12px;color:#1f9d57;pointer-events:none}
 input.lockedin{background:#f2f7f4!important;border-color:#bfe3cb!important;color:#1f7a4d!important;font-weight:800;cursor:default}
 .na-btn.dis{opacity:.35;cursor:not-allowed}
+.nm-tag{font-size:9px;font-weight:800;color:#8a9099;background:#f0f1f4;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle;text-transform:uppercase;letter-spacing:.3px}
 .num-in input{width:100%;padding:6px 20px 6px 8px;border:1px solid var(--line);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:12.5px}
 .num-in input:focus{outline:none;border-color:var(--rojo);box-shadow:0 0 0 3px rgba(200,16,46,.1)}
 .num-in .u{position:absolute;right:7px;top:7px;color:var(--tx-faint);font-size:11px;font-weight:700}
@@ -936,13 +937,15 @@ const DEFAULT_OBJ=[
  {desc:'% saldo de cartera en riesgo > 1 — E:70% T:100%', tipo:'directo', na:false},
  {desc:'% saldo de cartera en riesgo > 15 — E:70% T:100%', tipo:'directo', na:false},
  {desc:'% saldo de cartera en riesgo > 30 — E:70% T:100%', tipo:'directo', na:false},
- {desc:'% saldo de cartera en riesgo > 120 — E:70% T:100%', tipo:'directo', na:true},
+ {desc:'% saldo de cartera en riesgo > 120 — E:70% T:100%', tipo:'directo', na:false},
  {desc:'Saldo de cartera vigente — E:70% T:100%', tipo:'directo', na:false},
  {desc:'# Operaciones vigentes — E:70% T:100%', tipo:'directo', na:false},
  {desc:'% Créditos castigados — E:70% T:100%', tipo:'directo', na:true},
  {desc:'% Créditos originales en mora — E:70% T:100%', tipo:'directo', na:true},
  {desc:'Indicadores de desempeño social — E:70% T:100%', tipo:'social', na:false}
 ];
+// Indicadores SIN META: siempre N/A, nunca ponderan (aunque el PDF traiga un valor)
+const SIN_META=[9,10];
 function blankSocial(){
   return [
     {nombre:'Créditos LendwithCare aprobados', plan:0, logrado:0},
@@ -1161,13 +1164,14 @@ function renderObj(){
       </div>`;
     }
     const raw=objResultRaw(o), floored=!o.na && o.tipo!=='social' && raw>0 && raw<PISO;
+    const sinMeta=SIN_META.includes(i);
     return `<div class="obj-r${o.na?' na':''}">
       <span class="obj-n">${i+1}</span>
-      <div class="obj-txt">${esc(o.desc)}</div>
+      <div class="obj-txt">${esc(o.desc)}${sinMeta?' <span class="nm-tag">sin meta</span>':''}</div>
       <div class="obj-p">${(+o.peso).toFixed(2)}%</div>
-      <div>${o.na?'<div class="na-cell">Sin dato</div>':`<div class="num-in${o.src==='pdf'?' locked':''}"><input data-i="${i}" data-k="resultado" type="number" step="0.01" min="0" value="${o.resultado}"${o.src==='pdf'?' readonly title="Valor cargado del PDF del core · no editable"':''}><span class="u">%</span>${o.src==='pdf'?'<svg class="lock-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>':''}</div>${floored?'<div class="floor-note">computa 0% (&lt;70%)</div>':''}`}</div>
+      <div>${o.na?'<div class="na-cell">'+(sinMeta?'No aplica':'Sin dato')+'</div>':`<div class="num-in${o.src==='pdf'?' locked':''}"><input data-i="${i}" data-k="resultado" type="number" step="0.01" min="0" value="${o.resultado}"${o.src==='pdf'?' readonly title="Valor cargado del PDF del core · no editable"':''}><span class="u">%</span>${o.src==='pdf'?'<svg class="lock-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>':''}</div>${floored?'<div class="floor-note">computa 0% (&lt;70%)</div>':''}`}</div>
       <div class="obj-cmt"><input data-i="${i}" data-k="comentario" value="${esc(o.comentario)}" placeholder="Observaciones…"></div>
-      <button class="na-btn${o.na?' on':''}${o.src==='pdf'?' dis':''}" data-na="${i}" title="${o.src==='pdf'?'Tiene dato oficial del core':'Sin dato / no aplica'}"${o.src==='pdf'?' disabled':''}>N/A</button>
+      <button class="na-btn${o.na?' on':''}${(o.src==='pdf'||sinMeta)?' dis':''}" data-na="${i}" title="${sinMeta?'Sin meta: no se toma en cuenta':(o.src==='pdf'?'Tiene dato oficial del core':'Sin dato / no aplica')}"${(o.src==='pdf'||sinMeta)?' disabled':''}>N/A</button>
     </div>`;
   }).join('')}</div>`;
   wrap.querySelectorAll('input[data-k]').forEach(inp=>{
@@ -1181,7 +1185,8 @@ function renderObj(){
     inp.oninput=()=>{ s[k]=inp.value; refreshSocial(+inp.dataset.si); recompute(); };
   });
   wrap.querySelectorAll('[data-na]').forEach(btn=>{
-    btn.onclick=()=>{ const o=cur.objetivos[+btn.dataset.na];
+    btn.onclick=()=>{ const idx=+btn.dataset.na, o=cur.objetivos[idx];
+      if(SIN_META.includes(idx)){ toast('Este indicador no tiene meta: siempre queda como No aplica',true); return; }
       if(o.src==='pdf'){ toast('Ese indicador tiene dato oficial del core',true); return; }
       o.na=!o.na; renderObj(); recompute(); };
   });
@@ -1462,6 +1467,7 @@ function applyPdf(){
   if(p.header.fecha){ cur.fecha=p.header.fecha; if(!cur.hasta)cur.hasta=p.header.fecha; }
   // Indicadores directos: se llena el resultado y se BLOQUEA (dato oficial del core)
   for(let i=0;i<=10;i++){
+    if(SIN_META.includes(i)){ cur.objetivos[i].na=true; delete cur.objetivos[i].src; cur.objetivos[i].resultado=0; continue; } // sin meta -> N/A siempre
     if(p.objetivos[i]!=null){
       cur.objetivos[i].resultado=+p.objetivos[i].toFixed(2);
       cur.objetivos[i].src='pdf';           // origen: PDF del core -> no editable
@@ -1639,6 +1645,8 @@ function migrate(ev){
   ev.scaleV=2;
   // Los indicadores SOCIALES nunca se bloquean (dato manual): limpia marcas previas
   (ev.objetivos||[]).forEach(o=>{ if(o&&o.tipo==='social'&&Array.isArray(o.sub)){ o.sub.forEach(x=>{ if(x&&x.src==='pdf') delete x.src; }); } });
+  // Indicadores sin meta (castigados / originales): forzar N/A y que no ponderen
+  if(Array.isArray(ev.objetivos)) SIN_META.forEach(i=>{ if(ev.objetivos[i]){ ev.objetivos[i].na=true; delete ev.objetivos[i].src; } });
   return ev;
 }
 function loadEval(id){
