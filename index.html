@@ -126,6 +126,11 @@ input,textarea,select{font-family:inherit;font-size:13.5px;color:var(--tx)}
 .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--rojo);background-color:#fff;box-shadow:0 0 0 3px rgba(228,39,29,.13)}
 .field-off{opacity:.5}
 .field-off select{background-color:#eef0f2;cursor:not-allowed}
+.eleg-bar{margin-top:11px;padding:9px 12px;border-radius:9px;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;line-height:1.35}
+.eleg-bar span{font-weight:600}
+.eleg-ok{background:#eef7f1;color:#1f7a4d;border:1px solid #bfe3cb}
+.eleg-no{background:#fdecea;color:#b3261e;border:1px solid #f3b7b1}
+.eleg-info{background:#f3f4f7;color:var(--gris);border:1px solid var(--line)}
 .field textarea{resize:vertical;min-height:60px;line-height:1.45}
 .field input:hover,.field select:hover,.field textarea:hover{border-color:#b7bbc2}
 .field select{appearance:none;-webkit-appearance:none;-moz-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23696667' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");background-repeat:no-repeat;background-position:right 11px center;padding-right:34px}
@@ -503,6 +508,10 @@ body.roeval #saveBtn,body.roeval #addDev,body.roeval .pdf-label,body.roeval #use
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
     <span class="lbl-full">Período</span>
   </button>
+  <button class="btn" id="catBtn" title="Cargar lista de colaboradores (categorías)" style="display:none">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M3 12h18M3 19h18M8 5v14"/></svg>
+    <span class="lbl-full">Categorías</span>
+  </button>
   <button class="btn" id="panelBtn" title="Resumen visual de mi equipo">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 16l4-5 3 3 5-7"/></svg>
     <span class="lbl-full">Panel</span>
@@ -563,7 +572,7 @@ body.roeval #saveBtn,body.roeval #addDev,body.roeval .pdf-label,body.roeval #use
         <div class="card-h" style="padding:11px 14px"><div class="ttl"><span class="dot"></span>Datos del colaborador</div></div>
         <div class="card-b" style="padding:13px 14px">
           <div class="grid g3" style="gap:10px">
-            <div class="field" style="grid-column:span 2"><label>Apellido, Nombre Colaborador</label><input id="f_colaborador" placeholder="Ej. AGUIRRE CELI MARIA LORENA"></div>
+            <div class="field" style="grid-column:span 2"><label>Apellido, Nombre Colaborador</label><input id="f_colaborador" list="rosterDL" autocomplete="off" placeholder="Escribe o elige de la lista…"><datalist id="rosterDL"></datalist></div>
             <div class="field"><label>Título del Puesto</label><select id="f_puesto"></select></div>
             <div class="field"><label>Regional</label><select id="f_region"></select></div>
             <div class="field"><label>Zona</label><select id="f_zona"></select></div>
@@ -577,6 +586,7 @@ body.roeval #saveBtn,body.roeval #addDev,body.roeval .pdf-label,body.roeval #use
             <div class="field"><label>Período desde</label><input type="date" id="f_desde"></div>
             <div class="field"><label>Período hasta</label><input type="date" id="f_hasta"></div>
           </div>
+          <div id="elegBar" class="eleg-bar" style="display:none"></div>
         </div>
       </div>
 
@@ -788,6 +798,19 @@ body.roeval #saveBtn,body.roeval #addDev,body.roeval .pdf-label,body.roeval #use
       <button class="btn ghost sm" id="segClose">✕</button>
     </div>
     <div class="modal-b" id="segBody"></div>
+  </div>
+</div>
+
+<div id="catModal" class="modal-bg">
+  <div class="modal" style="width:min(520px,100%)">
+    <div class="modal-h"><div class="ttl"><span class="dot"></span>Cargar categorías de colaboradores</div><button class="btn ghost sm" id="catClose">✕</button></div>
+    <div class="modal-b">
+      <div class="adm-note">Sube el Excel de categorías (columnas: NOMBRE, FECHA DE INGRESO, AGENCIA, CARGO, CATEGORIA). La lista se guarda para toda la plataforma y alimenta el autocompletado del colaborador y la regla de 3 meses en el cargo.</div>
+      <input type="file" id="catFile" accept=".xls,.xlsx" style="margin:4px 0 8px">
+      <div id="catPrev" style="font-size:12.5px;color:var(--tx-soft)"></div>
+      <div class="login-msg" id="catMsg"></div>
+    </div>
+    <div class="modal-f"><button class="btn" id="catCancel">Cancelar</button><button class="btn primary" id="catSave" disabled>Guardar lista</button></div>
   </div>
 </div>
 
@@ -1017,7 +1040,7 @@ function blankDev(){
 function newEval(){
   return {
     id:'ev_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-    colaborador:'',puesto:'',area:'',region:'',zona:'',agencia:'',superior:'',cargolider:'',fecha:'',desde:'',hasta:'',evaluador:'',
+    colaborador:'',puesto:'',area:'',region:'',zona:'',agencia:'',categoria:'',ingresoCargo:'',superior:'',cargolider:'',fecha:'',desde:'',hasta:'',evaluador:'',
     objetivos:DEFAULT_OBJ.map((o,i)=>({
       desc:o.desc, peso:(i===11?8.37:8.33), tipo:o.tipo, na:o.na,
       resultado:0, comentario:'',
@@ -1121,6 +1144,8 @@ function bindTop(){
     el.oninput=()=>{cur[k]=el.value; if(['f_colaborador','f_area','f_superior','f_cargolider','f_fecha'].includes(id))renderPlanHead();};
   });
   setupCascada();
+  const fc=$('f_colaborador'); if(fc){ fc.setAttribute('list','rosterDL'); fc.onchange=()=>onColaboradorPick(fc.value); }
+  renderEleg();
 }
 /* Puestos y cuántos niveles de ubicación aplican: 0=ninguno · 1=Regional · 2=+Zona · 3=+Oficina */
 const PUESTOS=['Gerencia de Negocios','Jefatura de Negocios Regional','Jefe de Negocios Zonal','Jefe de Agencia','Asesor de Crédito'];
@@ -1649,6 +1674,7 @@ async function saveCur(silent){
   if(SESSION.mode==='evaluador' && vigenciaEstado()!=='abierta'){ toast(vigenciaEstado()==='pre'?'La plataforma aún no se habilita':'El período está cerrado (solo lectura)',true); return false; }
   if(SESSION.mode==='admin' && cur.evaluadorEmail && cur.evaluadorEmail!==SESSION.email){ toast('Solo puedes editar tus propias evaluaciones',true); return false; }
   if(!cur.colaborador.trim()){ if(!silent){switchTab('datos');$('f_colaborador').focus();toast('Ingresa el nombre del colaborador',true);} return false; }
+  if(cur._noEval){ if(!silent){switchTab('datos');toast('No evaluable: el asesor tiene menos de 3 meses en el cargo',true);} return false; }
   cur.updatedAt=Date.now();
   tagEval(cur);
   try{ await Store.saveOne(structuredClone(cur)); }
@@ -1917,7 +1943,7 @@ function closeSidebar(){$('sidebar').classList.remove('open');$('scrim').classLi
 
 $('saveBtn').onclick=()=>saveCur(false);
 $('newBtn').onclick=newEvalAction;
-$('pdfBtn').onclick=()=>{ if(!cur.colaborador.trim()){switchTab('datos');$('f_colaborador').focus();toast('Ingresa el nombre del colaborador',true);return;} buildPDF(); };
+$('pdfBtn').onclick=()=>{ if(!cur.colaborador.trim()){switchTab('datos');$('f_colaborador').focus();toast('Ingresa el nombre del colaborador',true);return;} if(cur._noEval){switchTab('datos');toast('No evaluable: menos de 3 meses en el cargo',true);return;} buildPDF(); };
 $('xlsBtn').onclick=exportExcel;
 $('addDev').onclick=()=>{cur.desarrollo.push(blankDev());renderDev();};
 $('useConcBtn').onclick=()=>{
@@ -1987,6 +2013,7 @@ function paintSession(){
   $('adminBtn').style.display = (sup||admin) ? '' : 'none';
   $('segBtn').style.display = (sup||admin) ? '' : 'none';
   $('periodoBtn').style.display = admin ? '' : 'none';
+  $('catBtn').style.display = admin ? '' : 'none';
   $('panelBtn').style.display = (sup||admin) ? 'none' : '';
   $('xlsBtn').title = (sup||admin) ? 'Exportar TODAS las evaluaciones a Excel' : 'Exportar mis evaluaciones a Excel';
   // banner de contexto
@@ -2001,6 +2028,71 @@ function paintSession(){
   } else if(b){ b.remove(); }
 }
 /* ============================ CONFIG GLOBAL · PERÍODO Y VIGENCIA ============================ */
+/* ============================ LISTA DE COLABORADORES (categorías) + REGLA 3 MESES ============================ */
+let ROSTER = [];
+let ROSTER_INFO = { updatedAt:'', count:0, archivo:'' };
+const OFI_ALIAS = { 'SAN MIGUEL DE LOS BANCOS':'SAN MIGUEL' };
+const OFI2LOC = (()=>{ const m={}; for(const rg in ESTRUCTURA){ for(const zn in ESTRUCTURA[rg]){ ESTRUCTURA[rg][zn].forEach(of=>{ m[of]={region:rg,zona:zn}; }); } } return m; })();
+function normTxt(s){ return (s==null?'':String(s)).trim().replace(/\s+/g,' ').toUpperCase(); }
+function cargoAPuesto(c){ const x=normTxt(c);
+  if(x.includes('ASESOR')) return 'Asesor de Crédito';
+  if(x.includes('ZONAL')) return 'Jefe de Negocios Zonal';
+  if(x.includes('REGIONAL')) return 'Jefatura de Negocios Regional';
+  if(x.includes('GERENC')) return 'Gerencia de Negocios';
+  if(x.includes('AGENCIA')) return 'Jefe de Agencia';
+  return c||''; }
+function parseFecha(v){ if(v==null||v==='') return null;
+  if(v instanceof Date && !isNaN(v)) return v;
+  if(typeof v==='number'){ const d=new Date(Math.round((v-25569)*86400*1000)); return isNaN(d)?null:d; }
+  const s=String(v).trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return new Date(+m[1],+m[2]-1,+m[3]);
+  m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/); if(m){ let y=+m[3]; if(y<100)y+=2000; return new Date(y,+m[2]-1,+m[1]); }
+  const d=new Date(s); return isNaN(d)?null:d; }
+function mesesEnCargo(ingreso, ref){ if(!ingreso) return null; ref=ref||new Date();
+  let mm=(ref.getFullYear()-ingreso.getFullYear())*12+(ref.getMonth()-ingreso.getMonth());
+  if(ref.getDate()<ingreso.getDate()) mm--; return mm; }
+function cumple3Meses(ingreso){ if(!ingreso) return null; const d=new Date(ingreso); d.setMonth(d.getMonth()+3); return d; }
+function rosterFind(nombre){ const n=normTxt(nombre); return ROSTER.find(r=>normTxt(r.nombre)===n)||null; }
+function fillRosterDL(){ const dl=document.getElementById('rosterDL'); if(!dl) return;
+  dl.innerHTML = ROSTER.map(r=>'<option value="'+esc(r.nombre)+'">').join(''); }
+function onColaboradorPick(nombre){
+  const r=rosterFind(nombre);
+  if(!r){ renderEleg(); return; }
+  cur.colaborador=r.nombre;
+  cur.categoria=r.categoria||'';
+  cur.ingresoCargo=r.ingreso||'';
+  const puesto=cargoAPuesto(r.cargo); if(PUESTOS.includes(puesto)) cur.puesto=puesto;
+  const ag=normTxt(r.agencia); const key=OFI_ALIAS[ag]||ag; const loc=OFI2LOC[key];
+  if(loc){ cur.region=loc.region; cur.zona=loc.zona; cur.agencia=key; }
+  else { cur.region=''; cur.zona=''; cur.agencia=r.agencia||''; }
+  const fc=document.getElementById('f_colaborador'); if(fc) fc.value=r.nombre;
+  setupCascada(); renderEleg(); renderPlanHead();
+}
+function esAsesor(){ return cargoAPuesto(cur.puesto)==='Asesor de Crédito' || normTxt(cur.puesto).includes('ASESOR'); }
+function elegibilidad(){
+  if(!cur.colaborador || !cur.colaborador.trim()) return {estado:'none'};
+  const ing=parseFecha(cur.ingresoCargo);
+  if(!esAsesor()) return {estado:'info', msg:'Colaborador no sujeto a la regla de 3 meses.'};
+  if(!ing) return {estado:'info', msg:'Sin fecha de ingreso al cargo: no se puede validar la permanencia.'};
+  const mm=mesesEnCargo(ing), cumple=cumple3Meses(ing);
+  if(mm<3) return {estado:'no', ing, cumple, mm};
+  return {estado:'ok', ing, cumple, mm};
+}
+function renderEleg(){
+  const bar=document.getElementById('elegBar'); if(!bar) return;
+  const e=elegibilidad();
+  const fd=d=>d?d.toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'}):'—';
+  if(e.estado==='none'){ bar.style.display='none'; cur._noEval=false; return; }
+  bar.style.display='';
+  const cat = cur.categoria ? (' Categoría: '+esc(cur.categoria)+'.') : '';
+  if(e.estado==='no'){ cur._noEval=true; bar.className='eleg-bar eleg-no';
+    bar.innerHTML='⛔ <span><b>No evaluable aún (menos de 3 meses en el cargo).</b> Ingreso al cargo: '+fd(e.ing)+' · cumple 3 meses el '+fd(e.cumple)+'.'+cat+'</span>'; }
+  else if(e.estado==='ok'){ cur._noEval=false; bar.className='eleg-bar eleg-ok';
+    bar.innerHTML='✓ <span><b>Evaluable.</b> Ingreso al cargo: '+fd(e.ing)+' ('+e.mm+' meses en el cargo).'+cat+'</span>'; }
+  else { cur._noEval=false; bar.className='eleg-bar eleg-info';
+    bar.innerHTML='ℹ️ <span>'+esc(e.msg)+cat+'</span>'; }
+}
+
 async function loadConfig(){
   if(!fbDB) return;
   try{
@@ -2009,7 +2101,10 @@ async function loadConfig(){
       APP_CFG={periodo:c.periodo||'',desde:c.desde||'',hasta:c.hasta||''};
       if(c.periodo) PERIODO_ACTUAL=c.periodo;
     }
+    const rs=await fbDB.collection('config').doc('colaboradores').get();
+    if(rs.exists){ const d=rs.data()||{}; ROSTER=Array.isArray(d.lista)?d.lista:[]; ROSTER_INFO={updatedAt:d.updatedAt||'',count:ROSTER.length,archivo:d.archivo||''}; }
   }catch(e){ console.error('config',e); }
+  fillRosterDL();
 }
 function fmtDT(s){ if(!s)return''; const d=new Date(s); if(isNaN(d))return s;
   return d.toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'})+' a las '+d.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'}); }
@@ -2231,6 +2326,68 @@ async function savePeriodo(){
 $('periodoBtn').onclick=openPeriodo;
 $('periodoClose').onclick=$('periodoCancel').onclick=()=>$('periodoModal').classList.remove('show');
 $('periodoSave').onclick=savePeriodo;
+
+/* ---- Cargar categorías de colaboradores (admin) ---- */
+let CAT_PARSED=null;
+function openCat(){
+  CAT_PARSED=null;
+  const fi=$('catFile'); if(fi) fi.value='';
+  $('catPrev').innerHTML = ROSTER_INFO.count ? ('Lista actual: <b>'+ROSTER_INFO.count+'</b> colaboradores'+(ROSTER_INFO.updatedAt?(' · actualizada '+esc(ROSTER_INFO.updatedAt)):'')) : 'Aún no hay lista cargada.';
+  $('catMsg').textContent=''; $('catSave').disabled=true;
+  $('catModal').classList.add('show');
+}
+function parseRosterWB(wb){
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+  let hi=-1;
+  for(let i=0;i<rows.length;i++){ const r=(rows[i]||[]).map(normTxt); if(r.includes('NOMBRE')&&r.includes('CARGO')){ hi=i; break; } }
+  if(hi<0) throw new Error('No encontré la fila de encabezados (debe tener NOMBRE y CARGO).');
+  const H=(rows[hi]||[]).map(normTxt);
+  const iN=H.indexOf('NOMBRE'), iF=H.findIndex(h=>h.includes('FECHA')), iA=H.indexOf('AGENCIA'), iC=H.indexOf('CARGO'), iCat=H.findIndex(h=>h.includes('CATEGOR'));
+  const out=[];
+  for(let i=hi+1;i<rows.length;i++){ const r=rows[i]||[]; const nom=(r[iN]==null?'':String(r[iN])).trim(); if(!nom) continue;
+    const ing=parseFecha(r[iF]);
+    out.push({ nombre:nom, ingreso: ing?[ing.getFullYear(),String(ing.getMonth()+1).padStart(2,'0'),String(ing.getDate()).padStart(2,'0')].join('-'):'',
+      agencia:(r[iA]==null?'':String(r[iA])).trim(), cargo:(r[iC]==null?'':String(r[iC])).trim(),
+      categoria: iCat>=0?(r[iCat]==null?'':String(r[iCat])).trim():'' });
+  }
+  return out;
+}
+if($('catFile')) $('catFile').onchange=function(){
+  const f=this.files&&this.files[0]; const msg=$('catMsg'); msg.style.color='var(--rojo)';
+  if(!f) return;
+  const rd=new FileReader();
+  rd.onload=e=>{ try{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+      const list=parseRosterWB(wb);
+      if(!list.length) throw new Error('No se leyeron colaboradores.');
+      CAT_PARSED={lista:list, archivo:f.name};
+      const nAs=list.filter(x=>normTxt(x.cargo).includes('ASESOR')).length;
+      const sinF=list.filter(x=>normTxt(x.cargo).includes('ASESOR')&&!x.ingreso).length;
+      $('catPrev').innerHTML='Leídos <b>'+list.length+'</b> colaboradores ('+nAs+' asesores).'+(sinF?(' <span style="color:var(--rojo)"><b>'+sinF+'</b> asesores sin fecha de ingreso.</span>'):'');
+      msg.textContent=''; $('catSave').disabled=false;
+    }catch(err){ console.error(err); CAT_PARSED=null; $('catSave').disabled=true; msg.style.color='var(--rojo)'; msg.textContent='No se pudo leer: '+(err.message||err); }
+  };
+  rd.readAsArrayBuffer(f);
+};
+async function saveCat(){
+  if(!CAT_PARSED) return; const msg=$('catMsg');
+  if(!fbDB){ msg.style.color='var(--rojo)'; msg.textContent='No disponible en modo local.'; return; }
+  msg.style.color=''; msg.textContent='Guardando…';
+  try{
+    const now=new Date().toLocaleString('es-EC',{dateStyle:'medium',timeStyle:'short'});
+    await fbDB.collection('config').doc('colaboradores').set({ lista:CAT_PARSED.lista, archivo:CAT_PARSED.archivo, updatedAt:now, periodo:PERIODO_ACTUAL });
+    ROSTER=CAT_PARSED.lista; ROSTER_INFO={updatedAt:now,count:ROSTER.length,archivo:CAT_PARSED.archivo};
+    fillRosterDL();
+    msg.style.color='#1a7f37'; msg.textContent='✓ Lista guardada: '+ROSTER.length+' colaboradores.';
+    setTimeout(()=>$('catModal').classList.remove('show'),1200);
+  }catch(e){ console.error(e); msg.style.color='var(--rojo)'; msg.textContent='No se pudo guardar: '+(e.message||e); }
+}
+if($('catBtn')) $('catBtn').onclick=openCat;
+if($('catClose')) $('catClose').onclick=()=>$('catModal').classList.remove('show');
+if($('catCancel')) $('catCancel').onclick=()=>$('catModal').classList.remove('show');
+if($('catSave')) $('catSave').onclick=saveCat;
+
 // Mostrar/ocultar contraseña (ojito)
 document.addEventListener('click',e=>{
   const b=e.target.closest('.pwd-eye'); if(!b)return;
